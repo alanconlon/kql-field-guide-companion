@@ -2,7 +2,7 @@
 // KQL Field Guide, Chapter 5. Table: SigninLogs.
 // Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
 
-let ExpectedCountries = dynamic(["IE", "GB"]);   // where your people actually are
+let ExpectedCountries = dynamic(["IE"]);   // where your people actually are
 SigninLogs
 | where TimeGenerated > ago(1d)
 | where ResultType in ("50074", "50076", "500121")   // got past the password, stopped at MFA

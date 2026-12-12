@@ -599,7 +599,7 @@ AuditLogs
 
 // ===== Q50 (08b-seven-more-hunts.md)
 let Lookback = 1d;
-let ExpectedCountries = dynamic(["IE", "GB"]);     // [YOUR_COUNTRY_CODES]
+let ExpectedCountries = dynamic(["IE"]);     // [YOUR_COUNTRY_CODES]
 let ExcludedUsers = dynamic(["[KNOWN_TRAVELLER@YOURDOMAIN.COM]"]);
 SigninLogs
 | where TimeGenerated > ago(Lookback)
@@ -658,7 +658,7 @@ let NewCountry = SigninLogs
     | where TimeGenerated > ago(Lookback)
     | where ResultType == "0"
     | extend Country = tostring(LocationDetails.countryOrRegion)
-    | where Country !in ("IE", "GB")                    // [YOUR_COUNTRY_CODES]
+    | where Country !in ("IE")                          // [YOUR_COUNTRY_CODES]
     | distinct Account = tolower(UserPrincipalName)
     | extend Signal = "Sign-in from an unexpected country", Score = 2;
 let FirstTimeAdminTool = SigninLogs

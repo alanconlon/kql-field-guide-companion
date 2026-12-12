@@ -3,7 +3,7 @@
 // Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
 
 let Lookback = 1d;
-let ExpectedCountries = dynamic(["IE", "GB"]);     // [YOUR_COUNTRY_CODES]
+let ExpectedCountries = dynamic(["IE"]);     // [YOUR_COUNTRY_CODES]
 let ExcludedUsers = dynamic(["[KNOWN_TRAVELLER@YOURDOMAIN.COM]"]);
 SigninLogs
 | where TimeGenerated > ago(Lookback)
