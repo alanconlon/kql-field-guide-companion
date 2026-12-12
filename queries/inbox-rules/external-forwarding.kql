@@ -1,0 +1,13 @@
+// Forwarding outside the organisation
+// KQL Field Guide, Chapter 8. Table: OfficeActivity.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let OwnDomains = dynamic(["[YOURDOMAIN.COM]", "[YOURTENANT.ONMICROSOFT.COM]"]);
+OfficeActivity
+| where TimeGenerated > ago(7d)
+| where Operation in ("New-InboxRule", "Set-InboxRule")
+| mv-expand Param = parse_json(Parameters)
+| where tostring(Param.Name) in ("ForwardTo", "RedirectTo", "ForwardAsAttachmentTo")
+| extend Destination = tostring(Param.Value)
+| where not(Destination has_any (OwnDomains))
+| project TimeGenerated, UserId, ClientIP, Operation, Destination

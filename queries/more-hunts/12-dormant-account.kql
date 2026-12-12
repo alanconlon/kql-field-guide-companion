@@ -1,0 +1,21 @@
+// Dormant account suddenly active
+// KQL Field Guide, Chapter 7b. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let Dormancy = 60d;     // how long silent counts as dormant
+let Recent = 1d;
+let ActiveAccounts = SigninLogs
+    | where TimeGenerated between (ago(Dormancy) .. ago(Recent))
+    | where ResultType == "0"
+    | distinct UserPrincipalName;
+SigninLogs
+| where TimeGenerated > ago(Recent)
+| where ResultType == "0"
+| join kind=leftanti ActiveAccounts on UserPrincipalName
+| summarize WokeUpAt = min(TimeGenerated),
+    SignIns = count(),
+    IPs = make_set(IPAddress, 5),
+    Countries = make_set(tostring(LocationDetails.countryOrRegion), 5),
+    Apps = make_set(AppDisplayName, 10)
+    by UserPrincipalName
+| sort by WokeUpAt desc

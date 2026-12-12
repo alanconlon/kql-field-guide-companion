@@ -1,0 +1,12 @@
+// Your tenant's result code mix
+// KQL Field Guide, Chapter 2. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+// A week is enough to see the normal mix
+let Lookback = 7d;
+SigninLogs
+| where TimeGenerated > ago(Lookback)
+// One row per code, with how often it happens and to how many people
+| summarize SignIns = count(), Users = dcount(UserPrincipalName)
+    by ResultType, ResultDescription
+| sort by SignIns desc

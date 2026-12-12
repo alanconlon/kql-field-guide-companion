@@ -1,0 +1,10 @@
+// MFA fatigue: denied prompts per user
+// KQL Field Guide, Chapter 4. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+SigninLogs
+| where TimeGenerated > ago(1d)
+| where ResultType == "500121"
+| summarize FailedPrompts = count() by UserPrincipalName, bin(TimeGenerated, 15m)
+| where FailedPrompts >= 8
+| sort by FailedPrompts desc

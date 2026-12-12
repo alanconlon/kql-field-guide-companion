@@ -1,0 +1,13 @@
+// Security defaults switched off
+// KQL Field Guide, Chapter 7b. Table: AuditLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+AuditLogs
+| where TimeGenerated > ago(7d)
+| where OperationName == "Update security defaults"
+| extend Change = TargetResources[0].modifiedProperties[0]
+| extend WasOn = tobool(parse_json(tostring(Change.oldValue)).isEnabled),
+         NowOn = tobool(parse_json(tostring(Change.newValue)).isEnabled)
+| where WasOn and not(NowOn)
+| project TimeGenerated, By = tostring(InitiatedBy.user.userPrincipalName),
+    IP = tostring(InitiatedBy.user.ipAddress), WasOn, NowOn

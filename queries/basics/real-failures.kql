@@ -1,0 +1,15 @@
+// Real failures, with the interrupts removed
+// KQL Field Guide, Chapter 2. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+// Lookback for the hunt
+let Lookback = 1d;
+// Interrupts and expected prompts: steps in a normal sign-in, not failures
+let NotFailures = dynamic(["0", "50140", "50074", "50076", "70044"]);
+SigninLogs
+| where TimeGenerated > ago(Lookback)
+// Drop successes and the expected interrupts before counting anything
+| where ResultType !in (NotFailures)
+// What's left: real failures, per user and reason
+| summarize FailedAttempts = count() by UserPrincipalName, ResultType, ResultDescription
+| sort by FailedAttempts desc

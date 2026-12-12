@@ -1,0 +1,17 @@
+// Mailbox forwarding set or removed (not a rule)
+// KQL Field Guide, Chapter 8. Table: OfficeActivity.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+OfficeActivity
+| where TimeGenerated > ago(7d)
+| where Operation =~ "Set-Mailbox"
+| mv-apply P = todynamic(Parameters) on (
+    summarize
+        HasForwarding = countif(tostring(P.Name) in ("ForwardingSmtpAddress", "ForwardingAddress")),
+        ForwardTo = take_anyif(tostring(P.Value), tostring(P.Name) in ("ForwardingSmtpAddress", "ForwardingAddress")),
+        KeepCopy = take_anyif(tostring(P.Value), tostring(P.Name) == "DeliverToMailboxAndForward")
+  )
+| where HasForwarding > 0
+| extend Change = iff(isempty(ForwardTo), "Forwarding removed", "Forwarding set")
+| project TimeGenerated, UserId, ClientIP, Change, ForwardTo, KeepCopy
+| sort by TimeGenerated desc

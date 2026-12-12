@@ -1,0 +1,19 @@
+// Failed sign-in spike per account
+// KQL Field Guide, Chapter 7b. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let Lookback = 1d;          // keep it tight; widen only if it's quiet
+let Threshold = 15;         // start high, come down once you know your baseline
+let ExcludedUsers = dynamic(["[NOISY_SERVICE_ACCOUNT@YOURDOMAIN.COM]"]);
+SigninLogs
+| where TimeGenerated > ago(Lookback)
+| where ResultType != "0"
+| where UserPrincipalName !in~ (ExcludedUsers)
+| summarize FailedAttempts = count(),
+    DistinctIPs = dcount(IPAddress),
+    ErrorCodes = make_set(ResultType, 10),
+    FirstFailure = min(TimeGenerated),
+    LastFailure = max(TimeGenerated)
+    by UserPrincipalName
+| where FailedAttempts >= Threshold
+| sort by FailedAttempts desc

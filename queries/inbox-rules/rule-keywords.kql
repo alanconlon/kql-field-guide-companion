@@ -1,0 +1,15 @@
+// Rules that hide words like invoice or hacked
+// KQL Field Guide, Chapter 8. Table: OfficeActivity.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let TellWords = dynamic(["hacked", "phish", "fraud", "invoice", "payment",
+                         "password", "suspicious", "security"]);
+OfficeActivity
+| where TimeGenerated > ago(7d)
+| where Operation in ("New-InboxRule", "Set-InboxRule")
+| mv-expand Param = parse_json(Parameters)
+| where tostring(Param.Name) in ("SubjectContainsWords", "BodyContainsWords",
+                                  "SubjectOrBodyContainsWords")
+| extend Words = tostring(Param.Value)
+| where Words has_any (TellWords)
+| project TimeGenerated, UserId, ClientIP, Operation, Words

@@ -1,0 +1,14 @@
+// Changes to break-glass accounts
+// KQL Field Guide, Chapter 6. Table: AuditLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let BreakGlass = dynamic(["[BREAKGLASS1@YOURTENANT.ONMICROSOFT.COM]",
+                          "[BREAKGLASS2@YOURTENANT.ONMICROSOFT.COM]"]);
+AuditLogs
+| where TimeGenerated > ago(1d)
+| where tostring(TargetResources) has_any (BreakGlass)
+| project TimeGenerated, OperationName, Result,
+    InitiatedBy = coalesce(tostring(InitiatedBy.user.userPrincipalName),
+                           tostring(InitiatedBy.app.displayName)),
+    Target = tostring(TargetResources[0].userPrincipalName)
+| sort by TimeGenerated desc

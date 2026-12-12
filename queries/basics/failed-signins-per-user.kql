@@ -1,0 +1,11 @@
+// Failed sign-ins per user
+// KQL Field Guide, Chapter 1. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let Lookback = 1d;
+let Threshold = 10;
+SigninLogs
+| where TimeGenerated > ago(Lookback)
+| where ResultType != "0"
+| summarize FailedAttempts = count() by UserPrincipalName
+| where FailedAttempts >= Threshold

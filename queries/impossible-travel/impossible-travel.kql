@@ -1,0 +1,35 @@
+// Impossible travel (tuned version)
+// KQL Field Guide, Chapter 5. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let Lookback = 1d;
+let SpeedThresholdKmh = 900;
+let MinDistanceKm = 500;
+let KnownRanges = dynamic(["198.51.100.64/26", "203.0.113.224/27"]);   // [VPN_EGRESS_RANGE], [PROXY_RANGE]
+SigninLogs
+| where TimeGenerated > ago(Lookback)
+| where ResultType == "0"
+| project TimeGenerated, CreatedDateTime, UserPrincipalName, IPAddress,
+    Lat = toreal(LocationDetails.geoCoordinates.latitude),
+    Lon = toreal(LocationDetails.geoCoordinates.longitude),
+    City = tostring(LocationDetails.city),
+    DeviceId = tostring(DeviceDetail.deviceId)
+| where isnotempty(Lat) and isnotempty(Lon)
+| order by UserPrincipalName asc, CreatedDateTime asc
+| extend PrevLat = prev(Lat), PrevLon = prev(Lon),
+    PrevTime = prev(CreatedDateTime), PrevUser = prev(UserPrincipalName),
+    PrevCity = prev(City), PrevIP = prev(IPAddress), PrevDevice = prev(DeviceId)
+| where UserPrincipalName == PrevUser
+// New: known VPN and proxy ranges on either side of the pair
+| where not(ipv4_is_in_any_range(IPAddress, KnownRanges))
+    and not(ipv4_is_in_any_range(PrevIP, KnownRanges))
+// New: same device on both sides is almost always the user themselves
+| where DeviceId != PrevDevice or isempty(DeviceId)
+| extend DistanceKm = geo_distance_2points(Lon, Lat, PrevLon, PrevLat) / 1000
+| where DistanceKm >= MinDistanceKm
+| extend HoursApart = datetime_diff('millisecond', CreatedDateTime, PrevTime) / 3600000.0
+| extend SpeedKmh = iff(HoursApart > 0, DistanceKm / HoursApart, real(+inf))
+| where SpeedKmh > SpeedThresholdKmh
+| project TimeGenerated, CreatedDateTime, UserPrincipalName, PrevCity, City, PrevIP, IPAddress,
+    DistanceKm, HoursApart, SpeedKmh
+| sort by SpeedKmh desc

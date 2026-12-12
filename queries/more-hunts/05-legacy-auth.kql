@@ -1,0 +1,20 @@
+// Legacy authentication
+// KQL Field Guide, Chapter 7b. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let Lookback = 7d;          // this one is about the trend, so look back a week
+let LegacyProtocols = dynamic(["Exchange ActiveSync", "IMAP4", "POP3", "SMTP",
+    "Authenticated SMTP", "MAPI Over HTTP", "Exchange Web Services", "Autodiscover",
+    "Exchange Online PowerShell", "Offline Address Book", "Outlook Anywhere (RPC over HTTP)",
+    "Outlook Service", "Reporting Web Services", "Other clients"]);
+SigninLogs
+| where TimeGenerated > ago(Lookback)
+| where ClientAppUsed in~ (LegacyProtocols)   // in~ ignores case; the log's capitals aren't consistent
+| summarize Attempts = count(),
+    Successes = countif(ResultType == "0"),
+    Failures = countif(ResultType != "0"),
+    Users = dcount(UserPrincipalName),
+    SampleUsers = make_set(UserPrincipalName, 20),
+    SourceIPs = dcount(IPAddress)
+    by ClientAppUsed
+| sort by Successes desc, Attempts desc

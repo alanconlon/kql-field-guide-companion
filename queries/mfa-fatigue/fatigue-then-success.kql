@@ -1,0 +1,20 @@
+// MFA fatigue then success
+// KQL Field Guide, Chapter 4. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let Lookback = 1d;      // how far back to look
+let Threshold = 8;      // failed prompts before an account counts as bombed
+let Failures = SigninLogs
+    | where TimeGenerated > ago(Lookback)
+    | where ResultType == "500121"
+    | summarize FailedPrompts = count(), LastFail = max(CreatedDateTime)   // when it happened, not when it was logged
+        by UserPrincipalName
+    | where FailedPrompts >= Threshold;
+SigninLogs
+| where TimeGenerated > ago(Lookback)
+| where ResultType == "0"
+| join kind=inner Failures on UserPrincipalName
+| where CreatedDateTime > LastFail
+| summarize FirstSuccess = min(CreatedDateTime), SuccessIPs = make_set(IPAddress, 10),
+    Locations = make_set(Location, 10), Apps = make_set(AppDisplayName, 10)
+    by UserPrincipalName, FailedPrompts, LastFail

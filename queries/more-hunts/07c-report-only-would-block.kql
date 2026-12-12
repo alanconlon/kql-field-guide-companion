@@ -1,0 +1,11 @@
+// Report-only policies that would have blocked (real tenant only)
+// KQL Field Guide, Chapter 7b. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+SigninLogs
+| where TimeGenerated > ago(7d)
+| mv-expand CA = ConditionalAccessPolicies
+| where tostring(CA.result) == "reportOnlyFailure"
+| distinct CreatedDateTime, UserPrincipalName, Policy = tostring(CA.displayName),   // distinct: the same sign-in
+    ResultType, IPAddress, Country = tostring(LocationDetails.countryOrRegion), AppDisplayName   // can be logged twice
+| sort by CreatedDateTime desc

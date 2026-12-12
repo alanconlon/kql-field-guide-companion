@@ -1,0 +1,12 @@
+// Password spray: breadth per IP
+// KQL Field Guide, Chapter 3. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+SigninLogs
+| where TimeGenerated > ago(1d)
+| where ResultType == "50126"
+| summarize DistinctUsers = dcount(UserPrincipalName),
+    Attempts = count()
+    by IPAddress, bin(TimeGenerated, 1h)
+| where DistinctUsers >= 15
+| sort by DistinctUsers desc

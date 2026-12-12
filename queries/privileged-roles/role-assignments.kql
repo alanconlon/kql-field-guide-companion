@@ -1,0 +1,30 @@
+// Privileged role assignments, PIM-aware
+// KQL Field Guide, Chapter 7. Table: AuditLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let PrivilegedRoles = dynamic([
+    "Global Administrator",
+    "Privileged Role Administrator",
+    "Security Administrator",
+    "Exchange Administrator",
+    "Intune Administrator",
+    "Application Administrator"
+]);
+AuditLogs
+| where TimeGenerated > ago(7d)
+| where Category == "RoleManagement"
+| where OperationName has_any ("Add member to role", "Add eligible member to role")
+| where not(OperationName has_any ("request", "requested", "canceled", "denied"))   // completed changes only
+| extend Initiator = coalesce(
+    tostring(InitiatedBy.user.userPrincipalName),
+    tostring(InitiatedBy.app.displayName))
+| extend IsPim = OperationName has "PIM"
+| extend TargetUser = iff(IsPim,
+    tostring(TargetResources[3].userPrincipalName),
+    tostring(TargetResources[0].userPrincipalName))
+| extend RoleName = iff(IsPim,
+    tostring(TargetResources[0].displayName),
+    trim('"', tostring(TargetResources[0].modifiedProperties[1].newValue)))
+| where RoleName has_any (PrivilegedRoles)
+| project TimeGenerated, OperationName, Initiator, TargetUser, RoleName
+| sort by TimeGenerated desc

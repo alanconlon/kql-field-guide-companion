@@ -1,0 +1,20 @@
+// Conditional Access policy changes
+// KQL Field Guide, Chapter 7b. Table: AuditLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let Lookback = 7d;
+AuditLogs
+| where TimeGenerated > ago(Lookback)
+| where LoggedByService == "Conditional Access"
+    or OperationName in~ ("Add conditional access policy",      // in~ ignores case:
+        "Update conditional access policy", "Delete conditional access policy")   // Microsoft writes these in lower case
+| extend Initiator = coalesce(
+    tostring(InitiatedBy.user.userPrincipalName),
+    tostring(InitiatedBy.app.displayName))
+| extend PolicyName = tostring(TargetResources[0].displayName)
+| extend Change = TargetResources[0].modifiedProperties[0]
+| extend OldState = tostring(parse_json(tostring(Change.oldValue)).state),   // the whole policy is stored
+         NewState = tostring(parse_json(tostring(Change.newValue)).state)    // as JSON text; pull out its state
+| project TimeGenerated, OperationName, PolicyName, Initiator, OldState, NewState, Result,
+    Changes = TargetResources[0].modifiedProperties
+| sort by TimeGenerated desc

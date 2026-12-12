@@ -1,0 +1,34 @@
+// Combining weaker signals into a score
+// KQL Field Guide, Chapter 9. Table: SigninLogs, OfficeActivity.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let Lookback = 1d;
+let NewCountry = SigninLogs
+    | where TimeGenerated > ago(Lookback)
+    | where ResultType == "0"
+    | extend Country = tostring(LocationDetails.countryOrRegion)
+    | where Country !in ("IE", "GB")                    // [YOUR_COUNTRY_CODES]
+    | distinct Account = tolower(UserPrincipalName)
+    | extend Signal = "Sign-in from an unexpected country", Score = 2;
+let FirstTimeAdminTool = SigninLogs
+    | where TimeGenerated > ago(Lookback)
+    | where ResultType == "0"
+    | where AppDisplayName in ("Azure Portal", "Graph Explorer")
+    | join kind=leftanti (
+        SigninLogs
+        | where TimeGenerated between (ago(30d) .. ago(Lookback))
+        | where ResultType == "0"
+        | distinct UserPrincipalName, AppDisplayName
+    ) on UserPrincipalName, AppDisplayName
+    | distinct Account = tolower(UserPrincipalName)
+    | extend Signal = "First use of an admin tool", Score = 2;
+let ForwardingRule = OfficeActivity
+    | where TimeGenerated > ago(Lookback)
+    | where Operation in ("New-InboxRule", "Set-InboxRule")
+    | where tostring(Parameters) has_any ("ForwardTo", "RedirectTo")
+    | distinct Account = tolower(UserId)
+    | extend Signal = "Inbox rule that forwards mail", Score = 3;
+union NewCountry, FirstTimeAdminTool, ForwardingRule
+| summarize TotalScore = sum(Score), Signals = make_set(Signal) by Account
+| where TotalScore >= 4
+| sort by TotalScore desc

@@ -1,0 +1,20 @@
+// Sign-ins from unexpected countries
+// KQL Field Guide, Chapter 7b. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let Lookback = 1d;
+let ExpectedCountries = dynamic(["IE", "GB"]);     // [YOUR_COUNTRY_CODES]
+let ExcludedUsers = dynamic(["[KNOWN_TRAVELLER@YOURDOMAIN.COM]"]);
+SigninLogs
+| where TimeGenerated > ago(Lookback)
+| where ResultType == "0"              // successes; failures are a different question
+| where UserPrincipalName !in~ (ExcludedUsers)
+| extend Country = tostring(LocationDetails.countryOrRegion)
+| where isnotempty(Country) and Country !in (ExpectedCountries)
+| summarize SignIns = count(),
+    Users = dcount(UserPrincipalName),
+    SampleUsers = make_set(UserPrincipalName, 20),
+    Apps = make_set(AppDisplayName, 10),
+    FirstSeen = min(TimeGenerated)
+    by Country
+| sort by SignIns desc

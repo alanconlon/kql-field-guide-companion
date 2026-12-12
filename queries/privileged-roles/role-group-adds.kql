@@ -1,0 +1,15 @@
+// Role-assignable group additions
+// KQL Field Guide, Chapter 7. Table: AuditLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let RoleGroups = dynamic(["[ROLE_ASSIGNABLE_GROUP_1]", "[ROLE_ASSIGNABLE_GROUP_2]"]);
+AuditLogs
+| where TimeGenerated > ago(7d)
+| where OperationName == "Add member to group"
+| extend Initiator = coalesce(
+    tostring(InitiatedBy.user.userPrincipalName),
+    tostring(InitiatedBy.app.displayName))
+| extend NewMember = tostring(TargetResources[0].userPrincipalName)
+| extend GroupName = trim('"', tostring(TargetResources[0].modifiedProperties[1].newValue))
+| where GroupName in~ (RoleGroups)
+| project TimeGenerated, Initiator, NewMember, GroupName

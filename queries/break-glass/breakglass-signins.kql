@@ -1,0 +1,14 @@
+// Break-glass sign-ins and attempts
+// KQL Field Guide, Chapter 6. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let BreakGlass = dynamic(["[BREAKGLASS1@YOURTENANT.ONMICROSOFT.COM]",
+                          "[BREAKGLASS2@YOURTENANT.ONMICROSOFT.COM]"]);
+SigninLogs
+| where TimeGenerated > ago(1h)
+| where UserPrincipalName in~ (BreakGlass)
+| summarize Attempts = count(),
+    Succeeded = countif(ResultType == "0"),
+    Codes = make_set(ResultType),
+    IPs = make_set(IPAddress)
+    by UserPrincipalName

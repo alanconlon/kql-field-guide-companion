@@ -1,0 +1,12 @@
+// Threshold baseline with percentiles
+// KQL Field Guide, Appendix C. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+// What does normal look like for denied MFA prompts per user, per 15 minutes?
+// Exclude known incidents first, or the 99th percentile is the attack.
+let Lookback = 30d;
+SigninLogs
+| where TimeGenerated > ago(Lookback)
+| where ResultType == "500121"
+| summarize FailedPrompts = count() by UserPrincipalName, bin(TimeGenerated, 15m)
+| summarize percentiles(FailedPrompts, 50, 95, 99), Max = max(FailedPrompts)

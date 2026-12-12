@@ -1,0 +1,29 @@
+// First-hour account timeline
+// KQL Field Guide, Chapter 10. Table: SigninLogs, OfficeActivity, AuditLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let Account = "j.murphy@contoso.com";          // [ACCOUNT_UPN]
+let From = ago(1d);                            // [TIME_OF_FIRST_SUSPICIOUS_SIGNIN]
+// Some records name the account only by its object ID (a denied PIM request, for one), so look that up too
+let AccountId = toscalar(SigninLogs
+    | where UserPrincipalName =~ Account
+    | summarize take_any(column_ifexists("UserId", "")));
+union
+    (SigninLogs
+    | where TimeGenerated > From
+    | where UserPrincipalName =~ Account
+    | project TimeGenerated, Source = "Sign-in", What = AppDisplayName,
+        Detail = strcat(ResultType, " from ", IPAddress, " (",
+            tostring(LocationDetails.city), ")")),
+    (OfficeActivity
+    | where TimeGenerated > From
+    | where UserId =~ Account
+    | project TimeGenerated, Source = "Mailbox", What = Operation,
+        Detail = strcat(ClientIP, " ", Parameters)),
+    (AuditLogs
+    | where TimeGenerated > From
+    | where tostring(InitiatedBy) contains Account or tostring(TargetResources) contains Account
+        or (isnotempty(AccountId) and tostring(TargetResources) contains AccountId)
+    | project TimeGenerated, Source = "Directory", What = OperationName,
+        Detail = tostring(TargetResources[0].displayName))
+| sort by TimeGenerated asc

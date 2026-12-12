@@ -1,0 +1,20 @@
+// First-time sign-in to an app
+// KQL Field Guide, Chapter 7b. Table: SigninLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let Baseline = 30d;     // what counts as normal history
+let Recent = 1d;        // the window you're inspecting
+let History = SigninLogs
+    | where TimeGenerated between (ago(Baseline) .. ago(Recent))
+    | where ResultType == "0"
+    | distinct UserPrincipalName, AppDisplayName;
+SigninLogs
+| where TimeGenerated > ago(Recent)
+| where ResultType == "0"
+| join kind=leftanti History on UserPrincipalName, AppDisplayName
+| summarize FirstSeen = min(TimeGenerated),
+    SignIns = count(),
+    IPs = make_set(IPAddress, 5),
+    Countries = make_set(tostring(LocationDetails.countryOrRegion), 5)
+    by UserPrincipalName, AppDisplayName
+| sort by FirstSeen desc

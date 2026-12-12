@@ -1,0 +1,21 @@
+// Role assigned outside PIM
+// KQL Field Guide, Chapter 7. Table: AuditLogs.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+
+let PrivilegedRoles = dynamic(["Global Administrator", "Privileged Role Administrator",
+    "Security Administrator", "Exchange Administrator", "Intune Administrator",
+    "Application Administrator"]);
+AuditLogs
+| where TimeGenerated > ago(7d)
+| where Category == "RoleManagement"
+| where OperationName == "Add member to role"
+| where LoggedByService == "Core Directory"         // the directory's record, not PIM's label
+| extend Initiator = coalesce(
+    tostring(InitiatedBy.user.userPrincipalName),
+    tostring(InitiatedBy.app.displayName))
+| where Initiator !has "MS-PIM"                      // drop PIM's own writes
+| extend TargetUser = tostring(TargetResources[0].userPrincipalName)
+| extend RoleName = trim('"', tostring(TargetResources[0].modifiedProperties[1].newValue))
+| where RoleName has_any (PrivilegedRoles)
+| project TimeGenerated, OperationName, Initiator, TargetUser, RoleName
+| sort by TimeGenerated desc
