@@ -5,6 +5,6 @@
 SigninLogs
 | where TimeGenerated > ago(1d)
 | where ResultType == "500121"
-| summarize FailedPrompts = count() by UserPrincipalName, bin(TimeGenerated, 15m)
+| summarize FailedPrompts = count() by UserPrincipalName, bin(CreatedDateTime, 15m)
 | where FailedPrompts >= 8
 | sort by FailedPrompts desc

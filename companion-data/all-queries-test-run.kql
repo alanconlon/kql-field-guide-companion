@@ -164,7 +164,7 @@ SigninLogs
 SigninLogs
 | where TimeGenerated > ago(1d)
 | where ResultType == "500121"
-| summarize FailedPrompts = count() by UserPrincipalName, bin(TimeGenerated, 15m)
+| summarize FailedPrompts = count() by UserPrincipalName, bin(CreatedDateTime, 15m)
 | where FailedPrompts >= 8
 | sort by FailedPrompts desc
 
@@ -190,7 +190,7 @@ SigninLogs
 SigninLogs
 | where TimeGenerated > ago(30d)
 | where ResultType == "500121"
-| summarize FailedPrompts = count() by UserPrincipalName, bin(TimeGenerated, 15m)
+| summarize FailedPrompts = count() by UserPrincipalName, bin(CreatedDateTime, 15m)
 | summarize WorstWindow = max(FailedPrompts), BadWindows = countif(FailedPrompts >= 3)
     by UserPrincipalName
 | top 20 by WorstWindow
@@ -725,5 +725,5 @@ let Lookback = 30d;
 SigninLogs
 | where TimeGenerated > ago(Lookback)
 | where ResultType == "500121"
-| summarize FailedPrompts = count() by UserPrincipalName, bin(TimeGenerated, 15m)
+| summarize FailedPrompts = count() by UserPrincipalName, bin(CreatedDateTime, 15m)
 | summarize percentiles(FailedPrompts, 50, 95, 99), Max = max(FailedPrompts)

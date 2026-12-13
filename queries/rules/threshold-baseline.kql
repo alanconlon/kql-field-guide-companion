@@ -8,5 +8,5 @@ let Lookback = 30d;
 SigninLogs
 | where TimeGenerated > ago(Lookback)
 | where ResultType == "500121"
-| summarize FailedPrompts = count() by UserPrincipalName, bin(TimeGenerated, 15m)
+| summarize FailedPrompts = count() by UserPrincipalName, bin(CreatedDateTime, 15m)
 | summarize percentiles(FailedPrompts, 50, 95, 99), Max = max(FailedPrompts)
