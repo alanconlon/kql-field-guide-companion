@@ -62,6 +62,11 @@ SigninLogs
 | project TimeGenerated, User = UserPrincipalName, IPAddress,
     Country = tostring(LocationDetails.countryOrRegion)
 
+// ===== Q10b (01-five-operators.md)
+SigninLogs
+| where TimeGenerated > ago(1h)
+| project-away LocationDetails, DeviceDetail, ClientAppUsed
+
 // ===== Q11 (01-five-operators.md)
 SigninLogs
 | where TimeGenerated > ago(1h)
