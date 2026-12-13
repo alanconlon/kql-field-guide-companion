@@ -8,14 +8,14 @@ let SprayIPs = SigninLogs
     | where TimeGenerated > ago(Lookback)
     | where ResultType == "50126"
     | summarize DistinctUsers = dcount(UserPrincipalName),
-        FirstSpray = min(TimeGenerated)
+        FirstSpray = min(CreatedDateTime)
         by IPAddress
     | where DistinctUsers >= Threshold;
 SigninLogs
 | where TimeGenerated > ago(Lookback)
 | where ResultType == "0"
 | join kind=inner SprayIPs on IPAddress
-| where TimeGenerated > FirstSpray    // only successes after the spray began
-| project TimeGenerated, UserPrincipalName, IPAddress,
+| where CreatedDateTime > FirstSpray  // only successes after the spray began
+| project TimeGenerated, CreatedDateTime, UserPrincipalName, IPAddress,
     DistinctUsers, Location, AppDisplayName
 | sort by TimeGenerated desc

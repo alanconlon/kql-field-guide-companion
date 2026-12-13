@@ -127,15 +127,15 @@ let SprayIPs = SigninLogs
     | where TimeGenerated > ago(Lookback)
     | where ResultType == "50126"
     | summarize DistinctUsers = dcount(UserPrincipalName),
-        FirstSpray = min(TimeGenerated)
+        FirstSpray = min(CreatedDateTime)
         by IPAddress
     | where DistinctUsers >= Threshold;
 SigninLogs
 | where TimeGenerated > ago(Lookback)
 | where ResultType == "0"
 | join kind=inner SprayIPs on IPAddress
-| where TimeGenerated > FirstSpray    // only successes after the spray began
-| project TimeGenerated, UserPrincipalName, IPAddress,
+| where CreatedDateTime > FirstSpray  // only successes after the spray began
+| project TimeGenerated, CreatedDateTime, UserPrincipalName, IPAddress,
     DistinctUsers, Location, AppDisplayName
 | sort by TimeGenerated desc
 
@@ -311,6 +311,18 @@ SigninLogs
 | project TimeGenerated, CreatedDateTime, UserPrincipalName, PrevCity, City, PrevIP, IPAddress,
     DistanceKm, HoursApart, SpeedKmh
 | sort by SpeedKmh desc
+
+// ===== Q-blocked-abroad (05-impossible-travel.md)
+let ExpectedCountries = dynamic(["IE"]);   // where your people actually are
+SigninLogs
+| where TimeGenerated > ago(1d)
+| where ResultType in ("50074", "50076", "500121")   // got past the password, stopped at MFA
+| extend Country = tostring(LocationDetails.countryOrRegion),
+         City = tostring(LocationDetails.city)
+| where isnotempty(Country) and Country !in (ExpectedCountries)   // some failed rows carry no location at all
+| summarize Attempts = count(), First = min(CreatedDateTime), Last = max(CreatedDateTime),
+    IPs = make_set(IPAddress, 10) by UserPrincipalName, Country, City
+| sort by Last desc
 
 // ===== Q29 (06-break-glass.md)
 let BreakGlass = dynamic(["breakglass1@contoso.onmicrosoft.com",
@@ -512,6 +524,21 @@ SuspectRules
 | project UserId, RuleTime, SignInTime, ClientIP, SignInIP, Location, RuleParams
 | sort by RuleTime desc
 
+// ===== Q-mailbox-forwarding (08-inbox-rules.md)
+OfficeActivity
+| where TimeGenerated > ago(7d)
+| where Operation =~ "Set-Mailbox"
+| mv-apply P = todynamic(Parameters) on (
+    summarize
+        HasForwarding = countif(tostring(P.Name) in ("ForwardingSmtpAddress", "ForwardingAddress")),
+        ForwardTo = take_anyif(tostring(P.Value), tostring(P.Name) in ("ForwardingSmtpAddress", "ForwardingAddress")),
+        KeepCopy = take_anyif(tostring(P.Value), tostring(P.Name) == "DeliverToMailboxAndForward")
+  )
+| where HasForwarding > 0
+| extend Change = iff(isempty(ForwardTo), "Forwarding removed", "Forwarding set")
+| project TimeGenerated, UserId, ClientIP, Change, ForwardTo, KeepCopy
+| sort by TimeGenerated desc
+
 // ===== Q44 (08-inbox-rules.md)
 let OwnDomains = dynamic(["contoso.com", "[YOURTENANT.ONMICROSOFT.COM]"]);
 OfficeActivity
@@ -576,8 +603,8 @@ let Lookback = 7d;
 AuditLogs
 | where TimeGenerated > ago(Lookback)
 | where LoggedByService == "Conditional Access"
-    or OperationName in~ ("Add Conditional Access policy",
-        "Update Conditional Access policy", "Delete Conditional Access policy")
+    or OperationName in~ ("Add conditional access policy",      // in~ ignores case:
+        "Update conditional access policy", "Delete conditional access policy")   // Microsoft writes these in lower case
 | extend Initiator = coalesce(
     tostring(InitiatedBy.user.userPrincipalName),
     tostring(InitiatedBy.app.displayName))
@@ -589,6 +616,26 @@ AuditLogs
     Changes = TargetResources[0].modifiedProperties
 | sort by TimeGenerated desc
 
+
+// ===== Q-security-defaults (08b-seven-more-hunts.md)
+AuditLogs
+| where TimeGenerated > ago(7d)
+| where OperationName == "Update security defaults"
+| extend Change = TargetResources[0].modifiedProperties[0]
+| extend WasOn = tobool(parse_json(tostring(Change.oldValue)).isEnabled),
+         NowOn = tobool(parse_json(tostring(Change.newValue)).isEnabled)
+| where WasOn and not(NowOn)
+| project TimeGenerated, By = tostring(InitiatedBy.user.userPrincipalName),
+    IP = tostring(InitiatedBy.user.ipAddress), WasOn, NowOn
+
+// ===== Q-report-only (08b-seven-more-hunts.md): needs a real tenant, the companion data has no ConditionalAccessPolicies column
+// SigninLogs
+// | where TimeGenerated > ago(7d)
+// | mv-expand CA = ConditionalAccessPolicies
+// | where tostring(CA.result) == "reportOnlyFailure"
+// | distinct CreatedDateTime, UserPrincipalName, Policy = tostring(CA.displayName),   // distinct: the same sign-in
+//     ResultType, IPAddress, Country = tostring(LocationDetails.countryOrRegion), AppDisplayName   // can be logged twice
+// | sort by CreatedDateTime desc
 // ===== Q49 (08b-seven-more-hunts.md)
 let Lookback = 7d;
 AuditLogs
