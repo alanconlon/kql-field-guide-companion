@@ -1,20 +1,34 @@
 // MFA fatigue then success
 // KQL Field Guide, Chapter 4. Table: SigninLogs.
-// Anything in [SQUARE_BRACKETS] is yours to fill in. Tested December 2026.
+// Anything in [SQUARE_BRACKETS] is yours to fill in. Corrected January 2027, after the book's
+// live testing, so this version has not been run in a live tenant.
 
-let Lookback = 1d;      // how far back to look
-let Threshold = 8;      // failed prompts before an account counts as bombed
-let Failures = SigninLogs
+let Lookback = 1d;      // how far back to look for the burst and the success
+let Window = 30m;       // the denials must fall within this long before the success
+let Threshold = 8;      // denied prompts in that window before it counts
+let History = 14d;      // how far back to learn each user's usual addresses
+let Denials = SigninLogs
     | where TimeGenerated > ago(Lookback)
     | where ResultType == "500121"
-    | summarize FailedPrompts = count(), LastFail = max(CreatedDateTime)   // when it happened, not when it was logged
-        by UserPrincipalName
-    | where FailedPrompts >= Threshold;
+    | project UserPrincipalName, DeniedAt = CreatedDateTime;   // when it happened, not when it was logged
+let UsualIPs = SigninLogs
+    | where TimeGenerated between (ago(History) .. ago(Lookback))
+    | where ResultType == "0"
+    | distinct UserPrincipalName, IPAddress
+    | extend Known = true;
 SigninLogs
 | where TimeGenerated > ago(Lookback)
 | where ResultType == "0"
-| join kind=inner Failures on UserPrincipalName
-| where CreatedDateTime > LastFail
-| summarize FirstSuccess = min(CreatedDateTime), SuccessIPs = make_set(IPAddress, 10),
-    Locations = make_set(Location, 10), Apps = make_set(AppDisplayName, 10)
-    by UserPrincipalName, FailedPrompts, LastFail
+| project UserPrincipalName, SuccessAt = CreatedDateTime, IPAddress, Location, AppDisplayName
+| distinct *            // Entra sometimes writes the same sign-in twice
+| join kind=inner Denials on UserPrincipalName
+| where DeniedAt between ((SuccessAt - Window) .. SuccessAt)
+| summarize FailedPrompts = count(), LastFail = max(DeniedAt)
+    by UserPrincipalName, SuccessAt, IPAddress, Location, AppDisplayName
+| where FailedPrompts >= Threshold
+| join kind=leftouter UsualIPs on UserPrincipalName, IPAddress
+| extend SeenBefore = coalesce(Known, false)
+| summarize FirstSuccess = min(SuccessAt), FailedPrompts = max(FailedPrompts),
+    LastFail = max(LastFail), Apps = make_set(AppDisplayName, 10)
+    by UserPrincipalName, IPAddress, Location, SeenBefore
+| sort by SeenBefore asc, FirstSuccess desc
