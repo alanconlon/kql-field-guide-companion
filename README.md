@@ -16,7 +16,7 @@ All names, accounts and companies in the data are invented, and every IP address
 
 ## The queries
 
-Each file is the version printed in the book. Anything in `[SQUARE_BRACKETS]` is a value only you know. Thresholds and lookback windows are `let` statements at the top.
+Each file is the version printed in the book, apart from corrections, which are dated at the top of the file. Anything in `[SQUARE_BRACKETS]` is a value only you know. Thresholds and lookback windows are `let` statements at the top.
 
 | Query | Table | Where | File |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ Each file is the version printed in the book. Anything in `[SQUARE_BRACKETS]` is
 | Real failures, with the interrupts removed | SigninLogs | Ch 2 | `queries/basics/real-failures.kql` |
 | Your tenant's result code mix | SigninLogs | Ch 2 | `queries/basics/resulttype-mix.kql` |
 | Password spray: breadth per IP | SigninLogs | Ch 3 | `queries/password-spray/spray-breadth.kql` |
-| Password spray then success | SigninLogs | Ch 3 | `queries/password-spray/spray-then-success.kql` |
+| Password spray then right password | SigninLogs | Ch 3 | `queries/password-spray/spray-then-success.kql` |
 | MFA fatigue: denied prompts per user | SigninLogs | Ch 4 | `queries/mfa-fatigue/prompt-burst.kql` |
 | MFA fatigue then success | SigninLogs | Ch 4 | `queries/mfa-fatigue/fatigue-then-success.kql` |
 | Impossible travel (tuned version) | SigninLogs | Ch 5 | `queries/impossible-travel/impossible-travel.kql` |

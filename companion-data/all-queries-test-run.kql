@@ -122,22 +122,31 @@ SigninLogs
 
 // ===== Q17 (03-password-spray.md)
 let Lookback = 1d;      // how far back to look
-let Threshold = 15;     // distinct accounts before a source counts as spraying
+let Window = 1h;        // the spray has to be this concentrated
+let Threshold = 15;     // distinct accounts in one window before a source counts as spraying
+// Results that mean the password was right, whether or not they got in
+let PasswordWasRight = dynamic(["0", "50055", "50072", "50074", "50076", "50079", "500121", "53003"]);
 let SprayIPs = SigninLogs
     | where TimeGenerated > ago(Lookback)
     | where ResultType == "50126"
     | summarize DistinctUsers = dcount(UserPrincipalName),
         FirstSpray = min(CreatedDateTime)
-        by IPAddress
-    | where DistinctUsers >= Threshold;
+        by IPAddress, bin(CreatedDateTime, Window)
+    | where DistinctUsers >= Threshold
+    | summarize DistinctUsers = max(DistinctUsers), FirstSpray = min(FirstSpray)
+        by IPAddress;
 SigninLogs
 | where TimeGenerated > ago(Lookback)
-| where ResultType == "0"
+| where ResultType in (PasswordWasRight)
 | join kind=inner SprayIPs on IPAddress
-| where CreatedDateTime > FirstSpray  // only successes after the spray began
-| project TimeGenerated, CreatedDateTime, UserPrincipalName, IPAddress,
-    DistinctUsers, Location, AppDisplayName
-| sort by TimeGenerated desc
+| where CreatedDateTime > FirstSpray  // only sign-ins after the spray began
+| extend Outcome = case(
+    ResultType == "0", "Signed in",
+    ResultType == "53003", "Password right, blocked by Conditional Access",
+    "Password right, sign-in not completed")
+| project TimeGenerated, CreatedDateTime, UserPrincipalName, Outcome, ResultType,
+    IPAddress, DistinctUsers, Location, AppDisplayName
+| sort by CreatedDateTime desc
 
 // ===== Q18 (03-password-spray.md)
 SigninLogs
@@ -174,22 +183,35 @@ SigninLogs
 | sort by FailedPrompts desc
 
 // ===== Q22 (04-mfa-fatigue.md)
-let Lookback = 1d;      // how far back to look
-let Threshold = 8;      // failed prompts before an account counts as bombed
-let Failures = SigninLogs
+let Lookback = 1d;      // how far back to look for the burst and the success
+let Window = 30m;       // the denials must fall within this long before the success
+let Threshold = 8;      // denied prompts in that window before it counts
+let History = 14d;      // how far back to learn each user's usual addresses
+let Denials = SigninLogs
     | where TimeGenerated > ago(Lookback)
     | where ResultType == "500121"
-    | summarize FailedPrompts = count(), LastFail = max(CreatedDateTime)   // when it happened, not when it was logged
-        by UserPrincipalName
-    | where FailedPrompts >= Threshold;
+    | project UserPrincipalName, DeniedAt = CreatedDateTime;   // when it happened, not when it was logged
+let UsualIPs = SigninLogs
+    | where TimeGenerated between (ago(History) .. ago(Lookback))
+    | where ResultType == "0"
+    | distinct UserPrincipalName, IPAddress
+    | extend Known = true;
 SigninLogs
 | where TimeGenerated > ago(Lookback)
 | where ResultType == "0"
-| join kind=inner Failures on UserPrincipalName
-| where CreatedDateTime > LastFail
-| summarize FirstSuccess = min(CreatedDateTime), SuccessIPs = make_set(IPAddress, 10),
-    Locations = make_set(Location, 10), Apps = make_set(AppDisplayName, 10)
-    by UserPrincipalName, FailedPrompts, LastFail
+| project UserPrincipalName, SuccessAt = CreatedDateTime, IPAddress, Location, AppDisplayName
+| distinct *            // Entra sometimes writes the same sign-in twice
+| join kind=inner Denials on UserPrincipalName
+| where DeniedAt between ((SuccessAt - Window) .. SuccessAt)
+| summarize FailedPrompts = count(), LastFail = max(DeniedAt)
+    by UserPrincipalName, SuccessAt, IPAddress, Location, AppDisplayName
+| where FailedPrompts >= Threshold
+| join kind=leftouter UsualIPs on UserPrincipalName, IPAddress
+| extend SeenBefore = coalesce(Known, false)
+| summarize FirstSuccess = min(SuccessAt), FailedPrompts = max(FailedPrompts),
+    LastFail = max(LastFail), Apps = make_set(AppDisplayName, 10)
+    by UserPrincipalName, IPAddress, Location, SeenBefore
+| sort by SeenBefore asc, FirstSuccess desc
 
 // ===== Q23 (04-mfa-fatigue.md)
 SigninLogs
