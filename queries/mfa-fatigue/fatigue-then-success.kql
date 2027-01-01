@@ -1,7 +1,7 @@
 // MFA fatigue then success
 // KQL Field Guide, Chapter 4. Table: SigninLogs.
 // Anything in [SQUARE_BRACKETS] is yours to fill in. Corrected January 2027, after the book's
-// live testing, so this version has not been run in a live tenant.
+// live testing, so this version has run on the companion data but not in a live tenant.
 
 let Lookback = 1d;      // how far back to look for the burst and the success
 let Window = 30m;       // the denials must fall within this long before the success

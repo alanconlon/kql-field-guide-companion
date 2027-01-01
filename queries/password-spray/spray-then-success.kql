@@ -1,7 +1,7 @@
 // Password spray then right password
 // KQL Field Guide, Chapter 3. Table: SigninLogs.
 // Anything in [SQUARE_BRACKETS] is yours to fill in. Corrected January 2027, after the book's
-// live testing, so this version has not been run in a live tenant.
+// live testing, so this version has run on the companion data but not in a live tenant.
 
 let Lookback = 1d;      // how far back to look
 let Window = 1h;        // the spray has to be this concentrated
